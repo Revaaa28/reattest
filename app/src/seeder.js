@@ -21,12 +21,42 @@ async function firstProjectKey() {
   return pick.key;
 }
 async function firstSpace() {
-  const res = await requestConfluence(route`/wiki/rest/api/space?limit=${25}`);
-  const data = await res.json();
-  const results = data.results ?? [];
-  const pick = results.find((s) => s.type === 'global') ?? results[0];
-  if (!pick) throw new Error('No Confluence space found on this site');
-  return pick;
+  // Space discovery must survive the asApp fallback: in the Confluence
+  // installation context the v1 space list returns EMPTY for the app user
+  // (verified live 2026-11-28), while other routes still see the site.
+  // Try each route in order and log what it saw, so one failed run shows
+  // exactly which doors are open in the caller's context.
+  // Route A: v1 space list (the asUser path).
+  try {
+    const res = await requestConfluence(route`/wiki/rest/api/space?limit=${25}`);
+    const data = await res.json().catch(() => ({}));
+    const results = data.results ?? [];
+    console.log(`firstSpace A v1-list: status=${res.status} count=${results.length}`);
+    const pick = results.find((s) => s.type === 'global') ?? results[0];
+    if (pick) return pick;
+  } catch (e) { console.log(`firstSpace A failed: ${e?.message ?? e}`); }
+  // Route B: v2 space list.
+  try {
+    const res = await requestConfluence(route`/wiki/api/v2/spaces?limit=${25}`);
+    const data = await res.json().catch(() => ({}));
+    const results = data.results ?? [];
+    console.log(`firstSpace B v2-list: status=${res.status} count=${results.length}`);
+    const pick = results.find((s) => s.key && !s.key.startsWith('~')) ?? results[0];
+    if (pick) return { key: pick.key, type: 'global' };
+  } catch (e) { console.log(`firstSpace B failed: ${e?.message ?? e}`); }
+  // Route C: discover the space from any existing page via CQL search.
+  try {
+    const res = await requestConfluence(route`/wiki/rest/api/content/search?cql=${'type=page'}&limit=${1}`);
+    const data = await res.json().catch(() => ({}));
+    const hit = (data.results ?? [])[0];
+    console.log(`firstSpace C cql-search: status=${res.status} hits=${(data.results ?? []).length}`);
+    const spaceRef = hit?.content?._expandable?.space ?? hit?._expandable?.space;
+    if (spaceRef) {
+      const key = String(spaceRef).split('/').pop();
+      if (key) return { key, type: 'global' };
+    }
+  } catch (e) { console.log(`firstSpace C failed: ${e?.message ?? e}`); }
+  throw new Error('No Confluence space found on this site');
 }
 async function myAccountId() {
   try {
