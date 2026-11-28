@@ -51,7 +51,7 @@ async function numericIssueId(itemKey) {
   }
 }
 
-async function buildProvenance(controlId, accountId) {
+async function buildProvenance(controlId, accountId, cloudIdHint = null) {
   const pop = controlId ? await getPopulation(controlId) : null;
   if (!pop) {
     return {
@@ -60,7 +60,7 @@ async function buildProvenance(controlId, accountId) {
       graphProvenance: { complete: false, reason: 'Control has not been snapshotted yet.' },
     };
   }
-  const cloudId = await getCloudId(accountId);
+  const cloudId = cloudIdHint ?? (await getCloudId(accountId));
   const items = await Promise.all(
     pop.map(async (itemKey) => {
       const snap = await getSnapshot(controlId, itemKey);
@@ -93,8 +93,13 @@ export const handler = resolver.getDefinitions();
 
 // --- Rovo agent actions + MCP tools (same four keys; manifest maps both) ---
 export const agentActions = async (payload) => {
-  const actionKey = payload?.actionKey ?? payload?.context?.actionKey ?? '';
-  const inputs = payload?.inputs ?? payload?.payload ?? {};
+  // Invocation shapes (live-verified 2026-11-28 via the external MCP path):
+  // the tool identity arrives as payload.context.moduleKey, and the tool
+  // arguments sit at the payload's top level next to `context`. Rovo agent
+  // actions use actionKey/inputs — both shapes are handled.
+  const actionKey = payload?.context?.moduleKey ?? payload?.actionKey ?? payload?.context?.actionKey ?? '';
+  const { context: _ctx, contextToken: _tok, ...topLevel } = payload ?? {};
+  const inputs = payload?.inputs ?? payload?.payload ?? topLevel;
   if (actionKey === 'packStatus') {
     const status = await packStatus();
     return { status, note: 'Counts are computed by the deterministic verification engine, not by AI.' };
@@ -116,7 +121,7 @@ export const agentActions = async (payload) => {
     const controlId = inputs.controlId;
     if (!controlId || !getControl(controlId)) return { error: 'Provide controlId (e.g. CC7.2).' };
     const accountId = payload?.context?.accountId ?? payload?.accountId ?? null;
-    const prov = await buildProvenance(controlId, accountId);
+    const prov = await buildProvenance(controlId, accountId, payload?.context?.cloudId ?? null);
     return {
       ...prov,
       ledgerRuns: await getLedgerRuns(10),

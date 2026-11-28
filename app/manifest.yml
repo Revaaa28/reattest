@@ -16,6 +16,14 @@ modules:
         function: resolver
       title: ReAttest evidence
       icon: resource:dashboard;icons/reattest.svg
+  confluence:globalPage:
+    - key: reattest-dashboard-confluence
+      resource: dashboard
+      resolver:
+        function: resolver
+      route: reattest
+      title: ReAttest — Evidence Packs
+      icon: resource:dashboard;icons/reattest.svg
   scheduledTrigger:
     - key: reattest-weekly-drift-watch
       function: driftWatch
