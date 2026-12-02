@@ -60,7 +60,8 @@ A scripted fixture planted known changes against the deployed app:
 
 - **Jira dashboard** — pack status, per-control drill-down, Judge Mode
   one-click demo company (Meridian Pay, a fictional fintech)
-- **Rovo agent** — asks and answers over the same deterministic engine
+- **Rovo agent** — declared in the manifest; its actions run over the
+  same deterministic engine (live Rovo chat needs a Rovo-enabled site)
 - **MCP tools** — external AI clients can check pack status, list gaps,
   verify an item, and fetch provenance
 - **Drift Watch** — a weekly scheduled re-verification
